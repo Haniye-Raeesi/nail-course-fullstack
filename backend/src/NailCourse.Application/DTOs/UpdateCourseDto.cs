@@ -11,6 +11,7 @@ public class UpdateCourseDto
     public string Description { get; set; } = string.Empty;
 
     public decimal Price { get; set; }
+    public string? SpotPlayerCourseId { get; set; }
 
     public string? ThumbnailUrl { get; set; }
 

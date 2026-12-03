@@ -176,6 +176,7 @@ export default function CourseDetailsPage({
   const freeLessons = course.lessons.filter((lesson) => lesson.isFree);
 
   const firstLesson = [...course.lessons].sort((a, b) => a.order - b.order)[0];
+
   const handlePurchase = async () => {
     if (!course || isPurchasing) return;
 
@@ -194,6 +195,13 @@ export default function CourseDetailsPage({
         }),
       });
 
+      // سفارش رایگان در بک‌اند ثبت و فعال شده است؛ نیازی به درگاه نیست.
+      if (order.totalAmount === 0) {
+        window.location.href = "/dashboard";
+        return;
+      }
+
+      // فقط سفارش‌های پولی وارد درگاه پرداخت می‌شوند.
       const payment = await apiFetch<{
         orderId: string;
         paymentUrl: string;
@@ -217,6 +225,7 @@ export default function CourseDetailsPage({
       setIsPurchasing(false);
     }
   };
+
   return (
     <main className="min-h-screen">
       {/* Hero */}

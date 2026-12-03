@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Clock3, LockKeyhole } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import SpotPlayerLicense from "@/components/learning/SpotPlayerLicense";
+import SpotPlayerWeb from "@/components/learning/SpotPlayerWeb";
 
 type Course = {
   id: string;
@@ -13,6 +13,7 @@ type Course = {
   slug: string;
   description: string;
   thumbnailUrl?: string | null;
+  spotPlayerCourseId?: string | null;
 };
 
 type LessonProgress = {
@@ -97,22 +98,20 @@ export default function LessonPage() {
     );
   }
 
-if (!data) {
-  return (
-    <main
-      dir="rtl"
-      className="min-h-screen bg-[#f8f4ef] px-5 py-24 text-center"
-    >
-      <h1 className="text-2xl font-black">
-        خطا در دریافت اطلاعات جلسه
-      </h1>
+  if (!data) {
+    return (
+      <main
+        dir="rtl"
+        className="min-h-screen bg-[#f8f4ef] px-5 py-24 text-center"
+      >
+        <h1 className="text-2xl font-black">خطا در دریافت اطلاعات جلسه</h1>
 
-      <p className="mx-auto mt-3 max-w-xl text-[#716760]">
-        {errorMessage || "اطلاعات جلسه دریافت نشد."}
-      </p>
-    </main>
-  );
-}
+        <p className="mx-auto mt-3 max-w-xl text-[#716760]">
+          {errorMessage || "اطلاعات جلسه دریافت نشد."}
+        </p>
+      </main>
+    );
+  }
 
   const lesson = data.lessons.find((item) => item.id === lessonId);
 
@@ -172,7 +171,12 @@ if (!data) {
               </div>
             </div>
           ) : (
-            <SpotPlayerLicense courseId={data.course.id} />
+            <SpotPlayerWeb
+              courseId={data.course.id}
+              lessonId={lesson.id}
+              videoId={lesson.videoId}
+              spotPlayerCourseId={data.course.spotPlayerCourseId}
+            />
           )}
 
           <div className="mt-7">

@@ -1,40 +1,15 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
-import { apiFetch } from "@/lib/api";
-import type { Course } from "@/data/courses";
+import {
+  getPublishedCourses,
+  type Course,
+} from "@/lib/courses";
 import CourseCard from "./CourseCard";
-
-type ApiCourse = {
-  id: string;
-  title: string;
-  slug: string;
-  description: string;
-  price: number;
-  thumbnailUrl?: string | null;
-  category?: {
-    id: string;
-    name: string;
-    slug: string;
-  } | null;
-  lessonsCount: number;
-  durationInMinutes: number;
-};
-
-function formatDuration(minutes: number) {
-  if (!minutes || minutes <= 0) return "بدون زمان";
-
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-
-  if (!hours) return `${remainingMinutes} دقیقه`;
-  if (!remainingMinutes) return `${hours} ساعت`;
-
-  return `${hours} ساعت و ${remainingMinutes} دقیقه`;
-}
 
 export default function PopularCourses() {
   const [courses, setCourses] = useState<Course[]>([]);
@@ -46,30 +21,21 @@ export default function PopularCourses() {
 
     async function loadCourses() {
       try {
-        const data = await apiFetch<ApiCourse[]>("/courses");
+        const data = await getPublishedCourses();
 
-        const mappedCourses: Course[] = data.map((course, index) => ({
-          id: course.id,
-          title: course.title,
-          slug: course.slug,
-          description: course.description ?? "",
-          price: course.price,
-          category: course.category?.name ?? "آموزش‌های تخصصی ناخن",
-          level: "حرفه‌ای",
-          lessons: course.lessonsCount ?? 0,
-          duration: formatDuration(course.durationInMinutes),
-          rating: 5,
-          students: 0,
-          featured: index === 0,
-   image: `/images/generated/courses/course-${index + 1}.jpg`,
-        }));
-
-        if (active) setCourses(mappedCourses.slice(0, 4));
+        if (active) {
+          setCourses(data.slice(0, 4));
+        }
       } catch (err) {
         console.error("Failed to load popular courses:", err);
-        if (active) setError(true);
+
+        if (active) {
+          setError(true);
+        }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
@@ -85,15 +51,15 @@ export default function PopularCourses() {
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span className="text-xs font-bold text-pink-500">
-            محبوب‌ترین دوره‌ها
+            دوره‌های آموزشی
           </span>
 
           <h2 className="mt-2 text-2xl font-black text-[#211b1d] sm:text-3xl">
-            دوره‌ای که هنرجوها بیشتر دوست دارند
+            دوره‌های تخصصی NailCourse
           </h2>
 
           <p className="mt-2 max-w-xl text-sm leading-7 text-gray-500">
-            بهترین دوره‌های NailCourse را بر اساس محبوبیت و رضایت هنرجویان انتخاب کرده‌ایم.
+            دوره‌های منتشرشده را مشاهده کن و آموزش موردنظرت را انتخاب کن.
           </p>
         </div>
 

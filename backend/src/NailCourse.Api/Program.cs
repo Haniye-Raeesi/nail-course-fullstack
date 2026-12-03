@@ -10,6 +10,7 @@ using NailCourse.Infrastructure.Services;
 using System.Security.Claims;
 using Microsoft.OpenApi;
 using NailCourse.Application.Services;
+using System.Text.RegularExpressions;
 
 
 
@@ -123,9 +124,32 @@ using (var scope = app.Services.CreateScope())
     {
         var teacher = await userManager.FindByEmailAsync(teacherEmail);
         if (teacher != null)
+{
+    if (!await userManager.IsInRoleAsync(teacher, "Teacher"))
+    {
+        var addTeacherRole = await userManager.AddToRoleAsync(
+            teacher,
+            "Teacher");
+
+        if (!addTeacherRole.Succeeded)
         {
-            if (!await userManager.IsInRoleAsync(teacher, "Teacher"))
-                await userManager.AddToRoleAsync(teacher, "Teacher");
+            throw new InvalidOperationException(
+                "Unable to assign the Teacher role.");
+        }
+    }
+
+    if (await userManager.IsInRoleAsync(teacher, "Student"))
+    {
+        var removeStudentRole = await userManager.RemoveFromRoleAsync(
+            teacher,
+            "Student");
+
+        if (!removeStudentRole.Succeeded)
+        {
+            throw new InvalidOperationException(
+                "Unable to remove the Student role from the configured teacher.");
+        }
+    }
 
             // One-time migration/backfill for existing courses created before course ownership existed.
             // Only the explicitly configured teacher receives these legacy courses.
@@ -145,6 +169,93 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+
+app.MapMethods("/spotx", new[] { "GET", "HEAD" }, async (
+    HttpContext context,
+    IHttpClientFactory httpClientFactory,
+    CancellationToken cancellationToken) =>
+{
+    var x = context.Request.Cookies["X"] ?? string.Empty;
+
+    var refresh = context.Request.Query.ContainsKey("f");
+
+    if (!refresh && x.Length >= 36)
+    {
+        var expiryText = x.Substring(24, 12);
+
+        if (long.TryParse(
+            expiryText,
+            System.Globalization.NumberStyles.HexNumber,
+            null,
+            out var expiry))
+        {
+            refresh = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() >= expiry;
+        }
+        else
+        {
+            refresh = true;
+        }
+    }
+    else if (string.IsNullOrWhiteSpace(x))
+    {
+        refresh = true;
+    }
+
+    if (!refresh)
+        return Results.NoContent();
+
+    using var request = new HttpRequestMessage(
+        HttpMethod.Head,
+        "https://app.spotplayer.ir/");
+
+    request.Headers.TryAddWithoutValidation(
+        "Cookie", $"X={x}");
+
+    var client = httpClientFactory.CreateClient();
+
+    using var response = await client.SendAsync(
+        request,
+        HttpCompletionOption.ResponseHeadersRead,
+        cancellationToken);
+
+    if (!response.IsSuccessStatusCode)
+        return Results.Problem(
+            "SpotPlayer cookie synchronization failed.",
+            statusCode: StatusCodes.Status502BadGateway);
+
+    if (!response.Headers.TryGetValues(
+        "Set-Cookie", out var setCookies))
+    {
+        return Results.Problem(
+            "SpotPlayer did not return a cookie.",
+            statusCode: StatusCodes.Status502BadGateway);
+    }
+
+    var match = Regex.Match(
+        string.Join("; ", setCookies),
+        @"(?:^|[,;]\s*)X=([a-f0-9]+);",
+        RegexOptions.IgnoreCase);
+
+    if (!match.Success)
+        return Results.Problem(
+            "SpotPlayer returned an invalid cookie.",
+            statusCode: StatusCodes.Status502BadGateway);
+
+    context.Response.Cookies.Append(
+        "X",
+        match.Groups[1].Value,
+        new CookieOptions
+        {
+            Path = "/",
+            Expires = DateTimeOffset.UtcNow.AddDays(400),
+            Secure = context.Request.IsHttps,
+            HttpOnly = false,
+            IsEssential = true,
+            SameSite = SameSiteMode.Lax
+        });
+
+    return Results.NoContent();
+});
 
 if (app.Environment.IsDevelopment())
 {

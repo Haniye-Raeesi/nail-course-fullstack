@@ -16,9 +16,8 @@ import {
 
 import { useEffect, useState } from "react";
 import CourseCard from "@/components/courses/CourseCard";
-import { apiFetch } from "@/lib/api";
 import type { Course } from "@/data/courses";
-
+import { getPublishedCourses } from "@/lib/courses";
 const portfolio = [
   ["/images/generated/portfolio/work-1.jpg", "کاشت ظریف و طبیعی"],
   ["/images/generated/portfolio/work-2.jpg", "طراحی هنری"],
@@ -97,7 +96,7 @@ function formatDuration(minutes: number) {
   return `${hours} ساعت و ${remainingMinutes} دقیقه`;
 }
 
-export default function HomePage() {
+export default  function HomePage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [loadingCourses, setLoadingCourses] = useState(true);
   const [coursesError, setCoursesError] = useState(false);
@@ -107,24 +106,7 @@ export default function HomePage() {
 
     async function loadCourses() {
       try {
-        const data = await apiFetch<ApiCourse[]>("/courses");
-
-        const mappedCourses: Course[] = data.map((course, index) => ({
-          id: course.id,
-          title: course.title,
-          slug: course.slug,
-          description: course.description ?? "",
-          price: course.price,
-          category: course.category?.name ?? "آموزش‌های تخصصی ناخن",
-          level: "حرفه‌ای",
-          lessons: course.lessonsCount ?? 0,
-          duration: formatDuration(course.durationInMinutes),
-          rating: 5,
-          students: 0,
-          featured: index === 0,
-          image:
-            `/images/generated/courses/course-${index + 1}.jpg`,
-        }));
+        const mappedCourses = await getPublishedCourses();
 
         if (active) {
           setCourses(mappedCourses);
@@ -152,7 +134,11 @@ export default function HomePage() {
   const featured = courses.slice(0, 4);
 
   return (
-    <main dir="rtl" id="top" className="overflow-hidden bg-[#fbf8f4] text-[#211d1a]">
+    <main
+      dir="rtl"
+      id="top"
+      className="overflow-hidden bg-[#fbf8f4] text-[#211d1a]"
+    >
       {/* HERO */}
       <section className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8 lg:pt-6">
         <div className="relative isolate min-h-[620px] overflow-hidden rounded-[2rem] bg-[#e9dfd5] shadow-[0_30px_90px_rgba(57,39,29,0.12)] sm:min-h-[680px] lg:min-h-[720px] lg:rounded-[2.75rem]">

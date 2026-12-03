@@ -42,8 +42,7 @@ public class SpotPlayerService : ISpotPlayerService
             "https://panel.spotplayer.ir/license/edit/");
 
         request.Headers.Add("$API", apiKey);
-        request.Headers.Add("$LEVEL", "-1");
-
+request.Headers.Add("$LEVEL", "1");
         var body = new
         {
             test,

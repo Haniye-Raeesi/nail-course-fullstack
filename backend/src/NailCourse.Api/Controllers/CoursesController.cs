@@ -232,7 +232,7 @@ public async Task<IActionResult> GetCourseAccess(Guid id)
             Id = Guid.NewGuid(), CategoryId = dto.CategoryId,
             TeacherId = User.IsInRole("Admin") ? userId : userId,
             Title = dto.Title.Trim(), Slug = dto.Slug.Trim(), Description = dto.Description?.Trim() ?? string.Empty,
-            Price = dto.Price, ThumbnailUrl = dto.ThumbnailUrl, IsPublished = dto.IsPublished, CreatedAt = DateTime.UtcNow
+            Price = dto.Price, SpotPlayerCourseId = dto.SpotPlayerCourseId?.Trim(), ThumbnailUrl = dto.ThumbnailUrl, IsPublished = dto.IsPublished, CreatedAt = DateTime.UtcNow
         };
 
         _context.Courses.Add(course);

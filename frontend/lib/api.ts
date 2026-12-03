@@ -1,16 +1,11 @@
-
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ??
-  "http://localhost:5281/api";
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5281/api";
 
 export async function apiFetch<T>(
   endpoint: string,
   options: RequestInit = {},
 ): Promise<T> {
   const token =
-    typeof window !== "undefined"
-      ? localStorage.getItem("token")
-      : null;
+    typeof window !== "undefined" ? localStorage.getItem("token") : null;
 
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...options,
@@ -49,8 +44,19 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok) {
-    const message = await response.text();
-    throw new Error(message || `Request failed: ${response.status}`);
+    const body = await response.text();
+    let message = `درخواست ناموفق بود (${response.status}).`;
+
+    if (body) {
+      try {
+        const data = JSON.parse(body);
+        message = data.message ?? data.title ?? message;
+      } catch {
+        message = body;
+      }
+    }
+
+    throw new Error(message);
   }
 
   return response.json();

@@ -12,8 +12,7 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { logout, hasTeacherRole } from "@/lib/auth";
-
+import { logout, hasStudentRole } from "@/lib/auth";
 type Course = {
   id: string;
   title: string;
@@ -37,30 +36,35 @@ export default function DashboardPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    async function loadCourses() {
-      try {
-        setLoading(true);
-        setError("");
-
-        const result = await apiFetch<Course[]>("/Courses/enrolled");
-
-        setCourses(result);
-      } catch (err) {
-        console.error(err);
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : "دریافت دوره‌های شما با خطا مواجه شد.",
-        );
-      } finally {
-        setLoading(false);
-      }
+  
+useEffect(() => {
+  async function loadCourses() {
+    if (!hasStudentRole()) {
+      router.replace("/login");
+      return;
     }
 
-    loadCourses();
-  }, []);
+    try {
+      setLoading(true);
+      setError("");
+
+      const result = await apiFetch<Course[]>("/Courses/enrolled");
+      setCourses(result);
+    } catch (err) {
+      console.error(err);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "دریافت دوره‌های شما با خطا مواجه شد.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  loadCourses();
+}, [router]);
+
 
   const completedCourses = courses.filter(
     (course) => course.progress >= 100,

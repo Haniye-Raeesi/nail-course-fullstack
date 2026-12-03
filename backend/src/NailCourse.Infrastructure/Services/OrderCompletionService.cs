@@ -1,3 +1,4 @@
+
 using Microsoft.EntityFrameworkCore;
 using NailCourse.Application.Services;
 using NailCourse.Domain.Entities;
@@ -43,63 +44,72 @@ public class OrderCompletionService : IOrderCompletionService
         {
             customerName = user.UserName ?? user.Email ?? order.UserId;
         }
-foreach (var item in order.Items)
-{
-    var course = await _db.Courses
-        .FirstOrDefaultAsync(x => x.Id == item.CourseId);
 
-    if (course == null)
-    {
-        throw new InvalidOperationException(
-            $"Course '{item.CourseId}' was not found.");
-    }
+        foreach (var item in order.Items)
+        {
+            var course = await _db.Courses
+                .FirstOrDefaultAsync(x => x.Id == item.CourseId);
 
-    var enrollment = await _db.Enrollments
-        .FirstOrDefaultAsync(x =>
-            x.UserId == order.UserId &&
-            x.CourseId == item.CourseId);
+            if (course == null)
+            {
+                throw new InvalidOperationException(
+                    $"Course '{item.CourseId}' was not found.");
+            }
 
-    if (enrollment == null)
-{
-    enrollment = new Enrollment
-    {
-        Id = Guid.NewGuid(),
-        UserId = order.UserId,
-        CourseId = item.CourseId,
-        EnrolledAt = DateTime.UtcNow,
-        IsActive = true,
-        Progress = 0
-    };
+            // ثبت‌نام مستقل از اتصال به SpotPlayer است.
+            var enrollment = await _db.Enrollments
+                .FirstOrDefaultAsync(x =>
+                    x.UserId == order.UserId &&
+                    x.CourseId == item.CourseId);
 
-    _db.Enrollments.Add(enrollment);
+            if (enrollment == null)
+            {
+                enrollment = new Enrollment
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = order.UserId,
+                    CourseId = item.CourseId,
+                    EnrolledAt = DateTime.UtcNow,
+                    IsActive = true,
+                    Progress = 0
+                };
 
-    await _db.SaveChangesAsync();
-}
-else if (!enrollment.IsActive)
-{
-    enrollment.IsActive = true;
-}
+                _db.Enrollments.Add(enrollment);
+                await _db.SaveChangesAsync();
+            }
+            else if (!enrollment.IsActive)
+            {
+                enrollment.IsActive = true;
+                await _db.SaveChangesAsync();
+            }
 
-    var existingLicense = await _db.SpotPlayerLicenses
-        .FirstOrDefaultAsync(x =>
-            x.OrderId == order.Id &&
-            x.CourseId == item.CourseId);
+            // دوره‌های بدون SpotPlayer همچنان ثبت‌نام می‌شوند.
+            if (string.IsNullOrWhiteSpace(course.SpotPlayerCourseId))
+            {
+                continue;
+            }
 
-    if (existingLicense != null)
-        continue;
+            var existingLicense = await _db.SpotPlayerLicenses
+                .FirstOrDefaultAsync(x =>
+                    x.EnrollmentId == enrollment.Id &&
+                    x.CourseId == item.CourseId);
 
-    var license =
-        await _spotPlayerService.CreateLicenseAsync(
-            course,
-            customerName,
-            order.Id.ToString(),
-            true);
+            if (existingLicense != null)
+            {
+                continue;
+            }
 
-    license.OrderId = order.Id;
-    license.EnrollmentId = enrollment.Id;
+            var license = await _spotPlayerService.CreateLicenseAsync(
+                course,
+                customerName,
+                order.Id.ToString(),
+                true);
 
-    _db.SpotPlayerLicenses.Add(license);
-}
+            license.OrderId = order.Id;
+            license.EnrollmentId = enrollment.Id;
+
+            _db.SpotPlayerLicenses.Add(license);
+        }
 
         await _db.SaveChangesAsync();
     }

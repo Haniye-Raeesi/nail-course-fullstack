@@ -11,7 +11,7 @@ namespace NailCourse.Api.Controllers;
 
 [ApiController]
 [Route("api/teacher")]
-[Authorize(Roles = "Teacher,Admin")]
+[Authorize(Roles = "Teacher")]
 public class TeacherController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
@@ -122,7 +122,7 @@ public class TeacherController : ControllerBase
 
         var course = new Course
         {
-            Id = Guid.NewGuid(), CategoryId = dto.CategoryId, TeacherId = IsAdmin ? (dto.TeacherId ?? CurrentUserId) : CurrentUserId,
+            Id = Guid.NewGuid(), CategoryId = dto.CategoryId, TeacherId = CurrentUserId,
             Title = dto.Title.Trim(), Slug = dto.Slug.Trim(), Description = dto.Description?.Trim() ?? string.Empty,
             Price = dto.Price, ThumbnailUrl = string.IsNullOrWhiteSpace(dto.ThumbnailUrl) ? null : dto.ThumbnailUrl.Trim(),
             IsPublished = dto.IsPublished, CreatedAt = DateTime.UtcNow
@@ -131,10 +131,13 @@ public class TeacherController : ControllerBase
         if (course.TeacherId == null)
             return BadRequest(new { message = "Teacher account not found." });
 
-        var assignedTeacher = await _userManager.FindByIdAsync(course.TeacherId);
-        if (assignedTeacher == null || !await _userManager.IsInRoleAsync(assignedTeacher, "Teacher") && !await _userManager.IsInRoleAsync(assignedTeacher, "Admin"))
-            return BadRequest(new { message = "Teacher account not found." });
+       var assignedTeacher = await _userManager.FindByIdAsync(course.TeacherId);
 
+if (assignedTeacher == null ||
+    !await _userManager.IsInRoleAsync(assignedTeacher, "Teacher"))
+{
+    return BadRequest(new { message = "Teacher account not found." });
+}
         _context.Courses.Add(course);
         await _context.SaveChangesAsync();
         return CreatedAtAction(nameof(Course), new { courseId = course.Id }, new { course.Id });
@@ -153,7 +156,6 @@ public class TeacherController : ControllerBase
         course.Description = dto.Description?.Trim() ?? string.Empty; course.Price = dto.Price;
         course.ThumbnailUrl = string.IsNullOrWhiteSpace(dto.ThumbnailUrl) ? null : dto.ThumbnailUrl.Trim();
         course.IsPublished = dto.IsPublished; course.UpdatedAt = DateTime.UtcNow;
-        if (IsAdmin && !string.IsNullOrWhiteSpace(dto.TeacherId)) course.TeacherId = dto.TeacherId;
 
         await _context.SaveChangesAsync();
         return Ok(new { course.Id });

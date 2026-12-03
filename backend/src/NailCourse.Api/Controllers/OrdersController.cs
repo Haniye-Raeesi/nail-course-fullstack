@@ -1,7 +1,9 @@
+
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NailCourse.Application.DTOs;
+using NailCourse.Application.Services;
 using NailCourse.Domain.Entities;
 using NailCourse.Domain.Enums;
 using NailCourse.Infrastructure.Data;
@@ -15,38 +17,36 @@ namespace NailCourse.Api.Controllers;
 public class OrdersController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
+    private readonly IOrderCompletionService _orderCompletionService;
+    private readonly ILogger<OrdersController> _logger;
 
-    public OrdersController(ApplicationDbContext context)
+    public OrdersController(
+        ApplicationDbContext context,
+        IOrderCompletionService orderCompletionService,
+        ILogger<OrdersController> logger)
     {
         _context = context;
+        _orderCompletionService = orderCompletionService;
+        _logger = logger;
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateOrder(
-        CreateOrderDto dto)
+    public async Task<IActionResult> CreateOrder(CreateOrderDto dto)
     {
-        var userId = User.FindFirstValue(
-            ClaimTypes.NameIdentifier);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         if (userId == null)
             return Unauthorized();
 
         if (dto.CourseIds == null || dto.CourseIds.Count == 0)
         {
-            return BadRequest(new
-            {
-                message = "No courses selected."
-            });
+            return BadRequest(new { message = "No courses selected." });
         }
 
-        var courseIds = dto.CourseIds
-            .Distinct()
-            .ToList();
+        var courseIds = dto.CourseIds.Distinct().ToList();
 
         var courses = await _context.Courses
-            .Where(x =>
-                courseIds.Contains(x.Id) &&
-                x.IsPublished)
+            .Where(x => courseIds.Contains(x.Id) && x.IsPublished)
             .ToListAsync();
 
         if (courses.Count != courseIds.Count)
@@ -91,8 +91,41 @@ public class OrdersController : ControllerBase
         }
 
         _context.Orders.Add(order);
-
         await _context.SaveChangesAsync();
+
+        if (order.TotalAmount == 0)
+        {
+            try
+            {
+                order.Status = OrderStatus.Paid;
+                order.PaidAt = DateTime.UtcNow;
+
+                await _context.SaveChangesAsync();
+
+                await _orderCompletionService
+                    .CompletePaidOrderAsync(order);
+
+                return Ok(new
+                {
+                    orderId = order.Id,
+                    totalAmount = order.TotalAmount,
+                    status = order.Status.ToString()
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "Activation failed for free order {OrderId}",
+                    order.Id);
+
+                return StatusCode(500, new
+                {
+                    orderId = order.Id,
+                    message = "Free order was created, but course activation failed."
+                });
+            }
+        }
 
         return Ok(new
         {
@@ -105,8 +138,7 @@ public class OrdersController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetMyOrders()
     {
-        var userId = User.FindFirstValue(
-            ClaimTypes.NameIdentifier);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         if (userId == null)
             return Unauthorized();
@@ -123,7 +155,6 @@ public class OrdersController : ControllerBase
                 Status = x.Status.ToString(),
                 x.CreatedAt,
                 x.PaidAt,
-
                 Items = x.Items.Select(i => new
                 {
                     i.CourseId,
@@ -139,16 +170,13 @@ public class OrdersController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetOrder(Guid id)
     {
-        var userId = User.FindFirstValue(
-            ClaimTypes.NameIdentifier);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         if (userId == null)
             return Unauthorized();
 
         var order = await _context.Orders
-            .Where(x =>
-                x.Id == id &&
-                x.UserId == userId)
+            .Where(x => x.Id == id && x.UserId == userId)
             .Include(x => x.Items)
             .ThenInclude(x => x.Course)
             .Select(x => new
@@ -158,7 +186,6 @@ public class OrdersController : ControllerBase
                 Status = x.Status.ToString(),
                 x.CreatedAt,
                 x.PaidAt,
-
                 Items = x.Items.Select(i => new
                 {
                     i.CourseId,

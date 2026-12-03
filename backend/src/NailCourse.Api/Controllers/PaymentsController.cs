@@ -18,16 +18,19 @@ public class PaymentsController : ControllerBase
     private readonly ApplicationDbContext _context;
     private readonly IPaymentService _paymentService;
     private readonly IOrderCompletionService _orderCompletionService;
+    private readonly ILogger<PaymentsController> _logger;
 
-    public PaymentsController(
-        ApplicationDbContext context,
-        IPaymentService paymentService,
-        IOrderCompletionService orderCompletionService)
-    {
-        _context = context;
-        _paymentService = paymentService;
-        _orderCompletionService = orderCompletionService;
-    }
+   public PaymentsController(
+    ApplicationDbContext context,
+    IPaymentService paymentService,
+    IOrderCompletionService orderCompletionService,
+    ILogger<PaymentsController> logger)
+{
+    _context = context;
+    _paymentService = paymentService;
+    _orderCompletionService = orderCompletionService;
+    _logger = logger;
+}
 
     [HttpPost("request/{orderId:guid}")]
     public async Task<IActionResult> RequestPayment(Guid orderId)
@@ -124,18 +127,46 @@ public IActionResult SandboxPay(string authority)
             .FirstOrDefaultAsync(x =>
                 x.Id == orderId &&
                 x.UserId == userId);
+if (order == null)
+{
+    _logger.LogWarning(
+        "Order lookup failed. OrderId={OrderId}, UserId={UserId}",
+        orderId,
+        userId);
 
-        if (order == null)
-            return NotFound();
+    return NotFound();
+}
 
-        if (order.Status == OrderStatus.Paid)
+       
+if (order.Status == OrderStatus.Paid)
+{
+    try
+    {
+        await _orderCompletionService.CompletePaidOrderAsync(order);
+
+        return Ok(new
         {
-            return Ok(new
-            {
-                status = "already_paid",
-                orderId
-            });
-        }
+            status = "already_paid",
+            activationStatus = "success",
+            orderId
+        });
+    }
+   catch (Exception ex)
+{
+    _logger.LogError(
+        ex,
+        "Activation failed for already-paid order {OrderId}",
+        orderId);
+
+    return StatusCode(500, new
+    {
+        status = "already_paid",
+        activationStatus = "failed",
+        message = "فعال‌سازی ناموفق بود. جزئیات در لاگ بک‌اند ثبت شده است."
+    });
+}
+}
+
 
         var payment = await _context.Payments
             .FirstOrDefaultAsync(x =>
@@ -187,14 +218,20 @@ public IActionResult SandboxPay(string authority)
                 .CompletePaidOrderAsync(order);
         }
         catch (Exception ex)
-        {
-            return StatusCode(500, new
-            {
-                message =
-                    "Payment was successful, but course activation failed.",
-                detail = ex.Message
-            });
-        }
+{
+    _logger.LogError(
+        ex,
+        "Payment succeeded, but course activation failed for order {OrderId}",
+        orderId);
+
+    return StatusCode(500, new
+    {
+        status = "payment_success_activation_failed",
+        orderId,
+        message =
+            "پرداخت موفق بود، اما فعال‌سازی دوره انجام نشد. پرداخت مجدد انجام ندهید."
+    });
+}
 
         return Ok(new
         {

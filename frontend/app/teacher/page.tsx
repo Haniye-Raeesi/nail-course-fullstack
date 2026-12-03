@@ -93,18 +93,20 @@ export default function TeacherPanel() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  useEffect(() => {
-    const ok = hasTeacherRole();
+  
+useEffect(() => {
+  const ok = hasTeacherRole();
 
-    setAllowed(ok);
+  setAllowed(ok);
 
-    if (!ok) {
-      window.location.replace("/dashboard");
-      return;
-    }
+  if (!ok) {
+    window.location.replace("/dashboard");
+    return;
+  }
 
-    load();
-  }, []);
+  load();
+}, []);
+
   async function load() {
     try {
       const [s, c, p, u, cat] = await Promise.all([

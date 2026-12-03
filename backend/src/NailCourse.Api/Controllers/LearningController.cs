@@ -138,7 +138,8 @@ public class LearningController : ControllerBase
                 title = course.Title,
                 slug = course.Slug,
                 description = course.Description,
-                thumbnailUrl = course.ThumbnailUrl
+                thumbnailUrl = course.ThumbnailUrl,
+spotPlayerCourseId = course.SpotPlayerCourseId
             },
 
             isEnrolled,

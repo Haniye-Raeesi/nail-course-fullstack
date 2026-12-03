@@ -110,9 +110,20 @@ export function hasTeacherRole() {
   const roles = getRoles(payload);
 
   return (
-    roles.includes("Teacher") ||
-    roles.includes("Admin")
+    roles.includes("Teacher") 
   );
+}
+
+export function hasStudentRole() {
+  const payload = decodeToken();
+
+  if (!payload || isTokenExpired(payload)) {
+    return false;
+  }
+
+  const roles = getRoles(payload);
+
+  return roles.includes("Student");
 }
 
 export function isLoggedIn() {

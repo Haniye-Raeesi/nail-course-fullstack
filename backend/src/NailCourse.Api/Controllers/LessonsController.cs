@@ -102,43 +102,51 @@ public async Task<IActionResult> GetLessons(Guid courseId)
             videoId = hasAccess ? lesson.VideoId : null
         });
     }
+    
+[HttpPost]
+[Authorize(Roles = "Teacher")]
+public async Task<IActionResult> CreateLesson(
+    Guid courseId,
+    CreateLessonDto dto)
+{
+    var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-    [HttpPost]
-    [Authorize(Roles = "Teacher,Admin")]
-    public async Task<IActionResult> CreateLesson(
-        Guid courseId,
-        CreateLessonDto dto)
+    if (string.IsNullOrWhiteSpace(userId))
+        return Unauthorized();
+
+    var course = await _context.Courses
+        .FirstOrDefaultAsync(x => x.Id == courseId);
+
+    if (course == null)
     {
-        var courseExists = await _context.Courses
-            .AnyAsync(x => x.Id == courseId);
-
-        if (!courseExists)
+        return NotFound(new
         {
-            return NotFound(new
-            {
-                message = "Course not found."
-            });
-        }
-
-        var lesson = new Lesson
-        {
-            Id = Guid.NewGuid(),
-            CourseId = courseId,
-            Title = dto.Title,
-            Description = dto.Description,
-            Order = dto.Order,
-            DurationInMinutes = dto.DurationInMinutes,
-            VideoId = dto.VideoId,
-            IsFree = dto.IsFree,
-            CreatedAt = DateTime.UtcNow
-        };
-
-        _context.Lessons.Add(lesson);
-
-        await _context.SaveChangesAsync();
-
-        return Ok(lesson);
+            message = "Course not found."
+        });
     }
+
+    if (course.TeacherId != userId)
+        return Forbid();
+
+    var lesson = new Lesson
+    {
+        Id = Guid.NewGuid(),
+        CourseId = courseId,
+        Title = dto.Title,
+        Description = dto.Description,
+        Order = dto.Order,
+        DurationInMinutes = dto.DurationInMinutes,
+        VideoId = dto.VideoId,
+        IsFree = dto.IsFree,
+        CreatedAt = DateTime.UtcNow
+    };
+
+    _context.Lessons.Add(lesson);
+    await _context.SaveChangesAsync();
+
+    return Ok(lesson);
+}
+
 
     [HttpDelete("{lessonId:guid}")]
     [Authorize(Roles = "Teacher,Admin")]

@@ -1,8 +1,16 @@
+
 "use client";
 
 import { useSearchParams, useRouter } from "next/navigation";
 import { useState, Suspense } from "react";
 import { apiFetch } from "@/lib/api";
+
+type VerifyPaymentResponse = {
+  status?: string;
+  activationStatus?: string;
+  orderId?: string;
+  message?: string;
+};
 
 function SandboxPaymentContent() {
   const searchParams = useSearchParams();
@@ -13,24 +21,37 @@ function SandboxPaymentContent() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const handlePayment = async () => {
     if (!orderId || !authority || loading) return;
 
     setLoading(true);
     setError("");
+    setSuccess("");
 
     try {
-      await apiFetch(
+      const result = await apiFetch<VerifyPaymentResponse>(
         `/payments/verify/${orderId}?authority=${encodeURIComponent(authority)}`,
       );
 
-      router.push("/");
+      if (result.activationStatus === "failed") {
+        setError(
+          result.message ??
+            "پرداخت انجام شده، اما فعال‌سازی دوره کامل نشده است. پرداخت مجدد انجام ندهید.",
+        );
+        return;
+      }
+
+      setSuccess("پرداخت تأیید شد. در حال انتقال به داشبورد...");
+      router.push("/dashboard");
     } catch (error) {
       console.error("Payment verification error:", error);
 
       setError(
-        error instanceof Error ? error.message : "تأیید پرداخت ناموفق بود.",
+        error instanceof Error
+          ? error.message
+          : "نتیجه پرداخت مشخص نشد. پیش از تلاش مجدد، وضعیت سفارش را بررسی کنید.",
       );
     } finally {
       setLoading(false);
@@ -43,16 +64,23 @@ function SandboxPaymentContent() {
       className="flex min-h-screen items-center justify-center bg-[#f8f3ef] p-5"
     >
       <section className="w-full max-w-md rounded-3xl border border-[#e8ded6] bg-white p-8 text-center shadow-lg">
-        <h1 className="text-2xl font-black text-[#4b3b32]">پرداخت آزمایشی</h1>
+        <h1 className="text-2xl font-black text-[#4b3b32]">
+          پرداخت آزمایشی
+        </h1>
 
         <p className="mt-4 text-sm leading-7 text-[#857970]">
-          این صفحه صرفاً برای آزمایش فرایند خرید دوره طراحی شده است و پرداخت
-          واقعی انجام نمی‌دهد.
+          این صفحه برای آزمایش فرایند خرید دوره است و پرداخت واقعی انجام نمی‌دهد.
         </p>
 
         {error && (
-          <p role="alert" className="mt-4 text-sm text-red-700">
+          <p role="alert" className="mt-4 text-sm leading-7 text-red-700">
             {error}
+          </p>
+        )}
+
+        {success && (
+          <p role="status" className="mt-4 text-sm leading-7 text-green-700">
+            {success}
           </p>
         )}
 
